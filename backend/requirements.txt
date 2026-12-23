@@ -1,0 +1,6 @@
+flask>=3.0,<4
+gunicorn>=23
+faiss-cpu>=1.8
+numpy>=1.26
+pypdf>=5
+requests>=2.32

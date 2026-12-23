@@ -1,0 +1,39 @@
+name: chatbot
+services:
+  ollama:
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    volumes: [ollama:/root/.ollama]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      retries: 30
+    restart: unless-stopped
+  model-pull:
+    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "ollama pull ${LLM_MODEL:-qwen2.5:0.5b} && ollama pull all-minilm"]
+    depends_on:
+      ollama: {condition: service_healthy}
+  backend:
+    build: {context: ./backend, target: runtime}
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:0.5b}
+    volumes: [appdata:/data]
+    depends_on:
+      model-pull: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      retries: 12
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    ports: ["${APP_PORT:-80}:80"]
+    depends_on:
+      backend: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  ollama:
+  appdata:
